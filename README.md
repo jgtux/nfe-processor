@@ -46,10 +46,10 @@ Full Stack application for receiving, processing and classifying NF-e (Nota Fisc
 
 ### Processing flow
 
-1. **Upload** — Frontend sends one or more XMLs via `POST /api/v1/xml/upload`
-2. **Persist** — Raw XML is saved to `nfe_uploads` table in PostgreSQL
-3. **Enqueue** — Only the `upload_id` (UUID) is published to RabbitMQ — no XML in the queue
-4. **Consume** — A goroutine consumes the queue:
+1. **Upload**: Frontend sends one or more XMLs via `POST /api/v1/xml/upload`
+2. **Persist**: Raw XML is saved to `nfe_uploads` table in PostgreSQL
+3. **Enqueue**: Only the `upload_id` (UUID) is published to RabbitMQ; no XML in the queue
+4. **Consume**: A goroutine consumes the queue:
    - Fetches the raw XML from PostgreSQL by `upload_id`
    - Validates against the official `procNFe_v4.00.xsd` schema
    - Parses the XML (access key, CNPJ, issuer, recipient, amount, date)
@@ -58,7 +58,7 @@ Full Stack application for receiving, processing and classifying NF-e (Nota Fisc
    - Classifies the operation: **Purchase** / **Sale** / **Unidentified**
    - Persists the result to `nfes` table
    - Deletes raw XML from `nfe_uploads` (data is now in `nfes`)
-5. **Query** — Frontend fetches processed data via REST API
+5. **Query**: Frontend fetches processed data via REST API
 
 ---
 
@@ -66,8 +66,8 @@ Full Stack application for receiving, processing and classifying NF-e (Nota Fisc
 
 - [Docker](https://docs.docker.com/get-docker/) with **buildx plugin**
 - [Docker Compose](https://docs.docker.com/compose/)
-- [Go 1.27+](https://golang.org/dl/) — required to generate Swagger docs locally
-- [swag CLI](https://github.com/swaggo/swag) — required to generate Swagger docs
+- [Go 1.27+](https://golang.org/dl/): required to generate Swagger docs locally
+- [swag CLI](https://github.com/swaggo/swag): required to generate Swagger docs
 
 ### Installing prerequisites
 
@@ -294,7 +294,7 @@ All CNPJs are mathematically valid (mod 11 verified).
 ```
 nfe-processor/
 ├── backend/
-│   ├── cmd/server/main.go              # Entrypoint — wires all layers together
+│   ├── cmd/server/main.go              # Entrypoint: wires all layers together
 │   ├── internal/
 │   │   ├── config/                     # Environment variable loading
 │   │   ├── domain/                     # Domain types (NFe, OperationType, ...)
@@ -331,18 +331,18 @@ nfe-processor/
 
 ## Technical decisions
 
-- **Raw XML stored in PostgreSQL** — `nfe_uploads` table holds the original XML as `BYTEA`. The queue carries only the `upload_id`, keeping RabbitMQ lightweight. After processing, the raw XML is deleted — data lives in `nfes`.
-- **Durable RabbitMQ messages** — `durable: true` on the queue and `DeliveryMode: Persistent` on messages ensure no upload is lost on broker restart.
-- **Nack with requeue** — Transient errors (e.g. database unavailable) requeue the message. Permanent errors (invalid XML) are acked and persisted with `error` status in quarantine.
-- **QoS = 1** — Each worker processes one message at a time for fair dispatch.
-- **Upsert by access key** — Reprocessing the same XML is idempotent.
-- **No ORM** — `sqlx` was chosen for simplicity and full control over queries.
-- **Generic `Response[T]`** — All endpoints share a single typed envelope, making the API contract consistent and easy to extend.
-- **Quarantine with TTL** — NF-es that fail XSD validation, mod 11 checks, or parsing are isolated from the main dashboard and automatically deleted after `QUARANTINE_TTL_DAYS` days. Quarantine persist errors trigger nack so no failure goes unrecorded.
-- **Rate limiter** — Token bucket algorithm per client IP on the upload endpoint. No external dependencies — implemented with `sync.Map`. Configurable via `RATE_LIMIT_BURST` and `RATE_LIMIT_RPS`.
-- **Upload hardening** — Requests are limited to 10 files and 1 MB per file. A content pre-check (`<?xml` / `<nfeProc`) rejects obvious non-XML before enqueuing.
-- **Mod 11 validation** — Both the NF-e access key (SEFAZ MOC section 5.4, weights 2–9) and the issuer CNPJ (Receita Federal, weights 5,4,3,2,9,8,7,6,5,4,3,2) are validated before persistence.
-- **XSD structural validation only** — Cryptographic signature verification (XMLDSig) requires C14N canonicalization, which has no mature native support in Go. Structural integrity is validated; signature authenticity is a known limitation.
+- **Raw XML stored in PostgreSQL**: `nfe_uploads` table holds the original XML as `BYTEA`. The queue carries only the `upload_id`, keeping RabbitMQ lightweight. After processing, the raw XML is deleted; data lives in `nfes`.
+- **Durable RabbitMQ messages**: `durable: true` on the queue and `DeliveryMode: Persistent` on messages ensure no upload is lost on broker restart.
+- **Nack with requeue**: Transient errors (e.g. database unavailable) requeue the message. Permanent errors (invalid XML) are acked and persisted with `error` status in quarantine.
+- **QoS = 1**: Each worker processes one message at a time for fair dispatch.
+- **Upsert by access key**: Reprocessing the same XML is idempotent.
+- **No ORM**: `sqlx` was chosen for simplicity and full control over queries.
+- **Generic `Response[T]`**: All endpoints share a single typed envelope, making the API contract consistent and easy to extend.
+- **Quarantine with TTL**: NF-es that fail XSD validation, mod 11 checks, or parsing are isolated from the main dashboard and automatically deleted after `QUARANTINE_TTL_DAYS` days. Quarantine persist errors trigger nack so no failure goes unrecorded.
+- **Rate limiter**: Token bucket algorithm per client IP on the upload endpoint. No external dependencies, implemented with `sync.Map`. Configurable via `RATE_LIMIT_BURST` and `RATE_LIMIT_RPS`.
+- **Upload hardening**: Requests are limited to 10 files and 1 MB per file. A content pre-check (`<?xml` / `<nfeProc`) rejects obvious non-XML before enqueuing.
+- **Mod 11 validation**: Both the NF-e access key (SEFAZ MOC section 5.4, weights 2–9) and the issuer CNPJ (Receita Federal, weights 5,4,3,2,9,8,7,6,5,4,3,2) are validated before persistence.
+- **XSD structural validation only**: Cryptographic signature verification (XMLDSig) requires C14N canonicalization, which has no mature native support in Go. Structural integrity is validated; signature authenticity is a known limitation.
 
 ---
 
@@ -355,7 +355,7 @@ Only authorized NF-e documents in `<nfeProc>` format are accepted.
 
 | File | Purpose |
 |---|---|
-| `procNFe_v4.00.xsd` | Entry point — defines the `<nfeProc>` root element |
+| `procNFe_v4.00.xsd` | Entry point: defines the `<nfeProc>` root element |
 | `leiauteNFe_v4.00.xsd` | Full NF-e fiscal layout (included by procNFe) |
 | `tiposBasico_v4.00.xsd` | Basic fiscal types (included by leiauteNFe) |
 | `xmldsig-core-schema_v1.01.xsd` | XML digital signature types, ICP-Brasil profile (imported by leiauteNFe) |
@@ -397,8 +397,8 @@ file. However, the fallbacks use weak credentials and point to `localhost`.
 
 The frontend has no `.env` file. The API URL is resolved via proxy in both environments:
 
-- **Development** — Vite proxies `/api` to `http://localhost:8080` (configured in `vite.config.ts`)
-- **Production** — Nginx proxies `/api` to `http://backend:8080` (configured in `nginx.conf`)
+- **Development**: Vite proxies `/api` to `http://localhost:8080` (configured in `vite.config.ts`)
+- **Production**: Nginx proxies `/api` to `http://backend:8080` (configured in `nginx.conf`)
 
 If the backend host or port changes in production, `nginx.conf` must be updated and the frontend
 image rebuilt. A `VITE_API_BASE_URL` variable with `envsubst` in the Nginx entrypoint would make
